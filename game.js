@@ -1121,8 +1121,11 @@ function updateOutposts(dt) {
       if (now > prev && now <= total && now % 2 === 0) SFX.type();
       if (!o.done && now >= total) { grantBoon(o); o.done = true; }
     }
-    // friendly auto-turret — covers the approach with modest plinking fire (an allied moment)
-    if (o.turret) {
+    // friendly auto-turret — covers the approach with modest plinking fire (an allied
+    // moment). Gated on player proximity so it can't remotely whittle down a distant
+    // boss (e.g. the Bridge Warden, which sits in this same safe pocket) from across
+    // the map while the player is still back at the start of the level.
+    if (o.turret && !player.dead && Math.hypot(player.x - o.turX, player.y - o.turY) < 300) {
       o.fireT -= dt;
       let best = null, bd = 250 * 250;
       for (const e of enemies) {
@@ -2339,18 +2342,21 @@ function updateBoss(e, dt) {
 // ============================================================
 // SECRET FINALE — Omega Prime, the World-Breaker (100% true ending)
 // ============================================================
-// Evaluated the instant Highlander Prime dies. A checklist that's easy to extend.
-function isHundredPercent() {
-  if (!zone || zone.id !== 'field') return false;
-  if (foundryTotal === 0 || enemies.some(e => e.type === 'foundry' && e.hp > 0)) return false; // every factory razed
-  if (enemies.some(e => e !== boss && e.hp > 0)) return false;                                  // the whole legion dead, no spawners
-  if (player.weapons.length < 5) return false;                                                  // all 5 weapons
-  for (const k in UPGRADES) if (!player.upgrades[k]) return false;                               // all 5 permanent upgrades
-  if (!convoyDestroyed) return false;                                                           // the Convoy was destroyed (not let escape)
-  if (pickups.some(p => p.life === Infinity)) return false;                                      // every fixed field stash collected
-  for (const id in zones) if (id !== zone.id && zones[id].pickups && zones[id].pickups.some(p => p.life === Infinity)) return false; // ...and dungeon orbs/stashes
-  return true;
+// Breakdown of the 100% checklist — single source of truth for both the unlock gate
+// and the on-screen tracker. Evaluated the instant Highlander Prime dies (and live in HUD).
+function omegaStatus() {
+  const facTotal = foundryTotal;
+  const facLeft = enemies.filter(e => e.type === 'foundry' && e.hp > 0).length;
+  const legionLeft = enemies.filter(e => e !== boss && e.hp > 0).length; // all non-boss foes/spawners
+  const wpn = player ? player.weapons.length : 0;
+  let upg = 0; for (const k in UPGRADES) if (player && player.upgrades[k]) upg++;
+  let stash = pickups ? pickups.filter(p => p.life === Infinity).length : 0; // fixed field stashes left
+  for (const id in zones) if (id !== (zone && zone.id) && zones[id].pickups) stash += zones[id].pickups.filter(p => p.life === Infinity).length;
+  const complete = !!zone && zone.id === 'field' && facTotal > 0 && facLeft === 0 &&
+    legionLeft === 0 && wpn >= 5 && upg === Object.keys(UPGRADES).length && convoyDestroyed && stash === 0;
+  return { facTotal, facDone: facTotal - facLeft, legionLeft, wpn, upg, stash, convoy: convoyDestroyed, complete };
 }
+function isHundredPercent() { return omegaStatus().complete; }
 
 function startFinale() {
   finale = { phase: 'alert', t: 0, step: 0, lockPlayer: true, front: 2, redPulse: 0 };
@@ -4262,6 +4268,15 @@ function drawHUD() {
   // go-east guide
   if (zone.id === 'field' && !bossTriggered && Math.floor(guideBlink * 1.5) % 2 === 0 && enemies.every(e => !e.awake || Math.hypot(e.x - player.x, e.y - player.y) > 360)) {
     drawTextShadow('GO EAST >', VW - 10, VH / 2, '#ffe34a', 1, 'right');
+  }
+
+  // --- TEMP: Omega Prime (100%) unlock tracker — top-center. Remove when no longer needed. ---
+  if (zone.id === 'field' && !finale) {
+    const s = omegaStatus();
+    const txt = s.complete
+      ? 'OMEGA PRIME ARMED  -  DEFEAT HIGHLANDER PRIME'
+      : 'OMEGA 100%   FACTORIES ' + s.facDone + '/' + s.facTotal + '   LEGION ' + s.legionLeft + ' LEFT   WPN ' + s.wpn + '/5   UPG ' + s.upg + '/5   CONVOY ' + (s.convoy ? 'OK' : 'X') + '   STASH ' + s.stash + ' LEFT';
+    drawTextShadow(txt, VW / 2, 8, s.complete ? '#ff7ad8' : '#9ad6ff', 1, 'center');
   }
 
   // warden bar
