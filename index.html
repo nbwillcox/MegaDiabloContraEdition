@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Fully-offline game: block all network egress. connect-src 'none' means a tampered
+     copy cannot phone home even if a malicious script slips in. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Mega Diablo: Contra Edition Max &mdash; Highlander Fields</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#07070d;overflow:hidden}
+  #wrap{display:flex;align-items:center;justify-content:center;height:100%}
+  canvas{
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+    background:#000;
+    cursor:crosshair;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="640" height="360"></canvas></div>
+<script>window.__errs = []; window.addEventListener('error', e => window.__errs.push(e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno));</script>
+<script src="sprites.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
